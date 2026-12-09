@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>부산 야시장 사격왕 (Busan Market Sniper)</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 한국어 가독성과 레트로 게임 감성을 위한 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 커스텀 스타일 및 게임 전용 애니메이션 */
+        :root {
+            --amber-orange: #FF8C00;
+            --dark-navy: #0F172A;
+            --booth-wood: #451a03;
+            --rail-metal: #334155;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--dark-navy);
+            color: #F8FAFC;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        .font-title {
+            font-family: 'Black Han Sans', sans-serif;
+        }
+
+        /* 네온 간판 효과 */
+        .neon-sign {
+            text-shadow: 0 0 8px rgba(255, 140, 0, 0.8), 0 0 18px rgba(255, 140, 0, 0.5);
+            border: 3px solid #FF8C00;
+            box-shadow: 0 0 15px rgba(255, 140, 0, 0.4), inset 0 0 10px rgba(255, 140, 0, 0.3);
+        }
+
+        /* 사격장 부스 3단 레일 스타일 */
+        .shooting-booth {
+            background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
+            border: 4px solid #B45309;
+            box-shadow: inset 0 10px 25px rgba(0, 0, 0, 0.8);
+            perspective: 800px;
+        }
+
+        .rail-shelf {
+            position: relative;
+            height: 115px;
+            border-bottom: 10px solid #78350F;
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.2) 0%, rgba(120, 53, 15, 0.25) 100%);
+            overflow: hidden;
+        }
+
+        .rail-shelf::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: repeating-linear-gradient(90deg, #F59E0B, #F59E0B 12px, #451A03 12px, #451A03 24px);
+        }
+
+        /* 과녁 카드 및 3D 넘어짐 애니메이션 */
+        .target-wrapper {
+            position: absolute;
+            bottom: 4px;
+            transform-origin: bottom center;
+            transition: transform 0.25s cubic-bezier(0.55, 0.055, 0.675, 0.19), opacity 0.25s ease;
+            cursor: crosshair;
+            will-change: left, transform;
+        }
+
+        .target-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 82px;
+            height: 96px;
+            border-radius: 14px 14px 6px 6px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.6);
+            border: 3px solid #FDBA74;
+            background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+            color: #1E293B;
+            position: relative;
+        }
+
+        /* 방해 과녁(갈매기/고양이) 스타일 */
+        .target-card.penalty {
+            border-color: #EF4444;
+            background: linear-gradient(180deg, #FEF2F2 0%, #FECACA 100%);
+        }
+
+        /* 황금 고등어 보너스 과녁 스타일 */
+        .target-card.golden {
+            border-color: #F59E0B;
+            background: linear-gradient(180deg, #FEF08A 0%, #F59E0B 100%);
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.8);
+        }
+
+        /* 과녁 뒤로 젖혀지며 쓰러지는 효과 */
+        .target-knocked {
+            transform: rotateX(82deg) scale(0.9) !important;
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        /* 조준점(크로스헤어) 타격 이펙트 */
+        .crosshair-burst {
+            position: fixed;
+            width: 64px;
+            height: 64px;
+            margin-left: -32px;
+            margin-top: -32px;
+            pointer-events: none;
+            z-index: 50;
+            animation: burstAnim 0.35s ease-out forwards;
+        }
+
+        @keyframes burstAnim {
+            0% { transform: scale(0.4) rotate(0deg); opacity: 1; }
+            60% { transform: scale(1.2) rotate(45deg); opacity: 0.9; }
+            100% { transform: scale(1.5) rotate(90deg); opacity: 0; }
+        }
+
+        /* 점수 팝업 애니메이션 */
+        .score-popup {
+            position: fixed;
+            font-weight: 900;
+            font-size: 1.35rem;
+            pointer-events: none;
+            z-index: 55;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+            animation: floatUp 0.75s ease-out forwards;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+            100% { transform: translate(-50%, -48px) scale(1.15); opacity: 0; }
+        }
+
+        /* 화면 흔들림 (타격감) */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-4px, 3px); }
+            50% { transform: translate(4px, -3px); }
+            75% { transform: translate(-3px, -2px); }
+        }
+
+        .shake {
+            animation: screenShake 0.18s ease-in-out;
+        }
+
+        /* 스탬프 도장 찍히는 애니메이션 */
+        @keyframes stampSlam {
+            0% { transform: scale(2.5) rotate(-25deg); opacity: 0; }
+            70% { transform: scale(0.9) rotate(-12deg); opacity: 1; }
+            100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+        }
+
+        .stamp-badge {
+            animation: stampSlam 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between items-center p-2 sm:p-4">
+
+    <!-- 상단 컨테이너 -->
+    <div id="game-container" class="w-full max-w-lg flex flex-col gap-2.5">
+        
+        <!-- 헤더: 야시장 네온 간판 & 사운드 토글 -->
+        <header class="neon-sign bg-slate-900/90 rounded-2xl px-4 py-2.5 flex items-center justify-between">
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <span class="bg-amber-500 text-slate-950 text-[11px] font-black px-2 py-0.5 rounded-full">부평깡통 · 자갈치</span>
+                    <span class="text-amber-400 text-xs font-bold">BUSAN MARKET SNIPER</span>
+                </div>
+                <h1 class="font-title text-2xl sm:text-3xl text-amber-400 tracking-wide mt-0.5">
+                    🎯 부산 야시장 사격왕
+                </h1>
+            </div>
+            <button id="sound-toggle" aria-label="사운드 켜기/끄기" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-amber-500/40 text-amber-300 transition">
+                <span id="sound-icon" class="text-xl">🔊</span>
+            </button>
+        </header>
+
+        <!-- 실시간 먹거리 소개 전광판 배너 -->
+        <div class="bg-slate-900 border-2 border-amber-500/50 rounded-xl px-3.5 py-2 flex items-center gap-2.5 shadow-md min-h-[54px]">
+            <span class="text-2xl shrink-0" id="banner-emoji">🏮</span>
+            <div class="text-xs sm:text-sm leading-snug">
+                <p id="banner-title" class="font-bold text-amber-400">부산 야시장 명물 과녁을 조준하세요!</p>
+                <p id="banner-desc" class="text-slate-300">총알 15발 안에 1,200점을 달성하면 야시장 스탬프 쿠폰 발급!</p>
+            </div>
+        </div>
+
+        <!-- 상태 표시줄: 점수, 콤보, 남은 시간 -->
+        <div class="grid grid-cols-3 gap-2 bg-slate-800/90 p-2.5 rounded-xl border border-slate-700 text-center">
+            <div class="bg-slate-900/80 rounded-lg py-1.5 px-2">
+                <span class="text-[11px] text-slate-400 block">현재 점수</span>
+                <span id="score-display" class="text-lg sm:text-xl font-black text-amber-400">0</span>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg py-1.5 px-2">
+                <span class="text-[11px] text-slate-400 block">연속 콤보</span>
+                <span id="combo-display" class="text-lg sm:text-xl font-black text-emerald-400">0 COMBO</span>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg py-1.5 px-2">
+                <span class="text-[11px] text-slate-400 block">남은 시간</span>
+                <span id="time-display" class="text-lg sm:text-xl font-black text-rose-400">45초</span>
+            </div>
+        </div>
+
+        <!-- 남은 총알 15발 직관적 탄창 UI -->
+        <div class="bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700 flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300 shrink-0 mr-2">남은 총알 (<span id="ammo-count">15</span>/15)</span>
+            <div id="ammo-rack" class="flex items-center gap-1 flex-wrap justify-end">
+                <!-- JS로 15개 총알 아이콘 동적 생성 -->
+            </div>
+        </div>
+
+        <!-- 메인 게임 영역: 3단 사격 진열대 부스 -->
+        <main id="shooting-area" class="shooting-booth relative rounded-2xl overflow-hidden select-none">
+            
+            <!-- 1단 레일 (상단 - 빠름) -->
+            <div id="rail-0" class="rail-shelf" data-speed="2.5"></div>
+            <!-- 2단 레일 (중단 - 보통) -->
+            <div id="rail-1" class="rail-shelf" data-speed="-1.9"></div>
+            <!-- 3단 레일 (하단 - 느림/큼직함) -->
+            <div id="rail-2" class="rail-shelf" data-speed="1.5"></div>
+
+            <!-- 시작 오버레이 화면 -->
+            <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-5 text-center">
+                <div class="bg-amber-500/20 border border-amber-500/50 rounded-full px-3 py-1 text-xs font-bold text-amber-300 mb-2">
+                    부평깡통시장 & 자갈치시장 체험 게임
+                </div>
+                <h2 class="font-title text-3xl sm:text-4xl text-white mb-2">야시장 사격 한판!</h2>
+                <p class="text-slate-300 text-xs sm:text-sm mb-4 leading-relaxed">
+                    움직이는 부산 대표 먹거리 과녁을 터치해 맞히세요!<br>
+                    <span class="text-rose-400 font-bold">⚠️ 갈매기·길고양이 과녁</span>을 쏘면 <span class="text-rose-400 font-bold">-100점</span> 감점됩니다!
+                </p>
+
+                <!-- 과녁 점수표 안내 -->
+                <div class="grid grid-cols-3 gap-1.5 w-full bg-slate-900 p-2.5 rounded-xl border border-slate-700 mb-5 text-xs">
+                    <div class="bg-slate-800 p-1.5 rounded-lg">🍢 어묵 <span class="text-amber-400 font-bold">+100</span></div>
+                    <div class="bg-slate-800 p-1.5 rounded-lg">🍡 물떡 <span class="text-amber-400 font-bold">+100</span></div>
+                    <div class="bg-slate-800 p-1.5 rounded-lg">🥞 씨앗호떡 <span class="text-amber-400 font-bold">+150</span></div>
+                    <div class="bg-slate-800 p-1.5 rounded-lg">🍜 비빔당면 <span class="text-amber-400 font-bold">+200</span></div>
+                    <div class="bg-amber-900/40 border border-amber-500/50 p-1.5 rounded-lg">🐟 황금고등어 <span class="text-amber-300 font-bold">+300</span></div>
+                    <div class="bg-rose-950/60 border border-rose-500/40 p-1.5 rounded-lg">🕊️ 갈매기 <span class="text-rose-400 font-bold">-100</span></div>
+                </div>
+
+                <button id="start-btn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-95 text-slate-950 font-black text-xl shadow-lg shadow-amber-500/30 transition cursor-pointer">
+                    🔫 사격 게임 시작하기
+                </button>
+            </div>
+
+            <!-- 결과 및 스탬프 보상 오버레이 화면 -->
+            <div id="result-overlay" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-md z-40 flex flex-col items-center justify-between p-4 text-center overflow-y-auto">
+                <div class="w-full">
+                    <span class="text-xs font-bold text-amber-400 tracking-wider">GAME OVER</span>
+                    <h2 class="font-title text-2xl sm:text-3xl text-white mt-0.5">사격 결과 리포트</h2>
+
+                    <!-- 핵심 성적 카드 -->
+                    <div class="grid grid-cols-3 gap-2 my-3 bg-slate-900 p-2.5 rounded-xl border border-slate-700">
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">최종 점수</span>
+                            <span id="final-score" class="text-xl font-black text-amber-400">0점</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">명중률</span>
+                            <span id="final-accuracy" class="text-xl font-black text-emerald-400">0%</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">최대 콤보</span>
+                            <span id="final-combo" class="text-xl font-black text-sky-400">0</span>
+                        </div>
+                    </div>
+
+                    <!-- 쓰러뜨린 먹거리 도감 -->
+                    <div class="bg-slate-900/90 rounded-xl p-2.5 border border-slate-800 mb-3 text-left">
+                        <p class="text-xs font-bold text-slate-300 mb-1.5">🍽️ 오늘 명중시킨 부산 먹거리 도감</p>
+                        <div id="food-collection" class="flex flex-wrap gap-1.5 text-xs">
+                            <!-- JS 동적 삽입 -->
+                        </div>
+                    </div>
+
+                    <!-- 1,200점 이상 스탬프 인증서 영역 -->
+                    <div id="stamp-card" class="hidden relative bg-gradient-to-br from-amber-100 to-orange-200 text-slate-900 rounded-2xl p-3.5 border-4 border-amber-500 shadow-xl mb-3 text-left overflow-hidden">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">1,200점 달성 특별 보상</span>
+                                <h3 class="font-title text-lg text-slate-900 mt-1">부산 야시장 먹거리 스탬프 인증서</h3>
+                                <p class="text-[11px] text-slate-700 mt-0.5">부평깡통시장 · 자갈치시장 방문 환영 가상 쿠폰</p>
+                            </div>
+                            <div class="stamp-badge border-4 border-rose-600 text-rose-600 font-black text-xs px-2 py-1 rounded-lg transform -rotate-12 shrink-0">
+                                사격왕 인증!
+                            </div>
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-amber-400/60 flex justify-between items-center text-[11px] font-bold text-amber-900">
+                            <span>발급코드: BUSAN-2026-SNIPER</span>
+                            <span>✨ 미션 클리어!</span>
+                        </div>
+                    </div>
+
+                    <!-- 1,200점 미만 안내 문구 -->
+                    <div id="retry-encourage" class="hidden bg-slate-800/80 border border-slate-700 rounded-xl p-3 mb-3 text-xs text-slate-300">
+                        💡 <strong class="text-amber-400">1,200점</strong> 이상 달성하면 <strong class="text-white">'부산 야시장 먹거리 스탬프 인증서'</strong>가 발급됩니다! 황금 고등어(+300점)와 연속 콤보를 노려보세요!
+                    </div>
+                </div>
+
+                <!-- 하단 큰 재도전 버튼 -->
+                <button id="restart-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-95 text-slate-950 font-black text-lg shadow-lg transition cursor-pointer">
+                    🔄 다시 도전하기
+                </button>
+            </div>
+        </main>
+
+        <!-- 하단 조작 보조 버튼 (게임 중 빠른 재시작/안내) -->
+        <div class="flex gap-2">
+            <button id="quick-reset-btn" class="flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-700 text-slate-200 font-bold text-sm transition cursor-pointer">
+                🔄 게임 초기화
+            </button>
+            <button id="market-tip-btn" class="flex-1 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 active:scale-95 border border-amber-500/50 text-amber-300 font-bold text-sm transition cursor-pointer">
+                📍 부산 야시장 꿀팁
+            </button>
+        </div>
+
+        <!-- 야시장 꿀팁 모달 (alert 대체용 메시지 박스) -->
+        <div id="tip-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-slate-900 border-2 border-amber-500 rounded-2xl max-w-sm w-full p-5 text-left shadow-2xl">
+                <h3 class="font-title text-xl text-amber-400 mb-2">🏮 부산 대표 전통시장 안내</h3>
+                <ul class="space-y-2.5 text-xs sm:text-sm text-slate-200 mb-4">
+                    <li class="bg-slate-800 p-2.5 rounded-xl">
+                        <strong class="text-amber-300 block">1. 부평깡통시장 (중구 부평동)</strong>
+                        국내 최초 상설 야시장이 열리는 곳! 씨앗호떡, 비빔당면, 유부주머니, 물떡 등 다양한 길거리 음식이 가득합니다.
+                    </li>
+                    <li class="bg-slate-800 p-2.5 rounded-xl">
+                        <strong class="text-amber-300 block">2. 자갈치시장 (중구 남포동)</strong>
+                        부산의 상징인 대한민국 최대 수산시장! 싱싱한 고등어구이와 곰장어, 부산 어묵의 본고장입니다.
+                    </li>
+                </ul>
+                <button id="close-tip-btn" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-black text-base active:scale-95 transition cursor-pointer">
+                    확인하고 사격 계속하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 윤리 및 프로젝트 표시 Footer -->
+    <footer class="w-full max-w-lg mt-4 pt-2 border-t border-slate-800 text-center text-[11px] text-slate-400 leading-relaxed">
+        본 서비스는 2026 디지털새싹 AI 소셜벤처 스튜디오 프로젝트로 AI(Gemini)를 활용해 제작되었으며, 개인정보를 수집하지 않습니다.
+    </footer>
+
+    <script>
+        /**
+         * 부산 야시장 사격왕 (Busan Market Sniper)
+         * - 단일 파일 내 Web Audio API 사운드 합성 및 애니메이션 엔진 포함
+         */
+
+        // 1. 부산 먹거리 및 방해 과녁 데이터 정의
+        const TARGET_TYPES = [
+            {
+                id: 'eomuk',
+                name: '부산 어묵',
+                emoji: '🍢',
+                points: 100,
+                type: 'food',
+                market: '부평깡통 · 자갈치시장',
+                desc: '진한 멸치·다시마 육수에 푹 익힌 부산의 대표 국민 간식!'
+            },
+            {
+                id: 'mulddeok',
+                name: '가래떡 물떡',
+                emoji: '🍡',
+                points: 100,
+                type: 'food',
+                market: '부평깡통시장',
+                desc: '어묵 국물에 말랑하게 불린 부산 명물 가래떡 꼬치!'
+            },
+            {
+                id: 'hotteok',
+                name: '씨앗호떡',
+                emoji: '🥞',
+                points: 150,
+                type: 'food',
+                market: 'BIFF광장 · 깡통시장',
+                desc: '바삭하게 튀긴 호떡 속에 해바라기씨·호박씨가 가득!'
+            },
+            {
+                id: 'bibim',
+                name: '비빔당면',
+                emoji: '🍜',
+                points: 200,
+                type: 'food',
+                market: '부평깡통시장',
+                desc: '삶은 당면에 어묵·단무지·부추를 올린 깡통시장 원조 별미!'
+            },
+            {
+                id: 'mackerel',
+                name: '황금 고등어',
+                emoji: '🐟',
+                points: 300,
+                type: 'golden',
+                market: '자갈치시장',
+                desc: '부산의 시어(市魚)! 자갈치시장의 고소한 명품 자반고등어!'
+            },
+            {
+                id: 'seagull',
+                name: '부산 갈매기',
+                emoji: '🕊️',
+                points: -100,
+                type: 'penalty',
+                market: '보호 대상',
+                desc: '앗! 부산의 상징 갈매기는 보호해야 해요! (-100점 감점)'
+            },
+            {
+                id: 'cat',
+                name: '시장 길냥이',
+                emoji: '🐈',
+                points: -100,
+                type: 'penalty',
+                market: '보호 대상',
+                desc: '깜짝이야! 시장 골목 마스코트 길고양이는 쏘면 안 돼요! (-100점)'
+            }
+        ];
+
+        // 2. Web Audio API 기반 사운드 매니저 (외부 오디오 파일 불필요)
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // 경쾌한 사격음 (팡!)
+            playShoot() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.12);
+
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            // 명중음 (쨍! 경쾌한 벨 소리)
+            playHit(isGolden = false) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isGolden ? 880 : 660, now);
+                osc.frequency.setValueAtTime(isGolden ? 1320 : 990, now + 0.06);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+
+            // 감점 경고음 (띠용~)
+            playPenalty() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.25);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            // 스탬프 달성 팡파레 효과음
+            playFanfare() {
+                if (this.muted) return;
+                this.init();
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // 도-미-솔-높은도
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.11;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                });
+            }
+        }
+
+        const sound = new SoundManager();
+
+        // 3. 게임 상태 변수
+        const MAX_AMMO = 15;
+        const GAME_DURATION = 45;
+        const STAMP_THRESHOLD = 1200;
+
+        let state = {
+            isPlaying: false,
+            score: 0,
+            ammo: MAX_AMMO,
+            timeLeft: GAME_DURATION,
+            combo: 0,
+            maxCombo: 0,
+            shotsFired: 0,
+            hitsCount: 0,
+            collectedFoods: {}, // { '부산 어묵': 2, ... }
+            targets: [],
+            timerInterval: null,
+            animFrameId: null
+        };
+
+        // DOM 요소 캐싱
+        const els = {
+            container: document.getElementById('game-container'),
+            shootingArea: document.getElementById('shooting-area'),
+            rails: [
+                document.getElementById('rail-0'),
+                document.getElementById('rail-1'),
+                document.getElementById('rail-2')
+            ],
+            score: document.getElementById('score-display'),
+            combo: document.getElementById('combo-display'),
+            time: document.getElementById('time-display'),
+            ammoCount: document.getElementById('ammo-count'),
+            ammoRack: document.getElementById('ammo-rack'),
+            bannerEmoji: document.getElementById('banner-emoji'),
+            bannerTitle: document.getElementById('banner-title'),
+            bannerDesc: document.getElementById('banner-desc'),
+            startOverlay: document.getElementById('start-overlay'),
+            resultOverlay: document.getElementById('result-overlay'),
+            startBtn: document.getElementById('start-btn'),
+            restartBtn: document.getElementById('restart-btn'),
+            quickResetBtn: document.getElementById('quick-reset-btn'),
+            soundToggle: document.getElementById('sound-toggle'),
+            soundIcon: document.getElementById('sound-icon'),
+            marketTipBtn: document.getElementById('market-tip-btn'),
+            tipModal: document.getElementById('tip-modal'),
+            closeTipBtn: document.getElementById('close-tip-btn'),
+            finalScore: document.getElementById('final-score'),
+            finalAccuracy: document.getElementById('final-accuracy'),
+            finalCombo: document.getElementById('final-combo'),
+            foodCollection: document.getElementById('food-collection'),
+            stampCard: document.getElementById('stamp-card'),
+            retryEncourage: document.getElementById('retry-encourage')
+        };
+
+        // 4. 총알 15발 탄창 렌더링
+        function renderAmmoRack() {
+            els.ammoCount.textContent = state.ammo;
+            els.ammoRack.innerHTML = '';
+            for (let i = 0; i < MAX_AMMO; i++) {
+                const bullet = document.createElement('span');
+                const isLoaded = i < state.ammo;
+                bullet.className = `inline-block w-2.5 h-5 rounded-t-full transition-all duration-200 ${
+                    isLoaded
+                        ? 'bg-gradient-to-t from-amber-500 to-yellow-300 shadow-sm shadow-amber-400/60 scale-100'
+                        : 'bg-slate-700/50 scale-75 opacity-40'
+                }`;
+                els.ammoRack.appendChild(bullet);
+            }
+        }
+
+        // 5. 조준점 타격 이펙트 및 점수 팝업 생성
+        function spawnHitEffects(clientX, clientY, text, colorClass) {
+            // 크로스헤어 이펙트
+            const burst = document.createElement('div');
+            burst.className = 'crosshair-burst';
+            burst.style.left = `${clientX}px`;
+            burst.style.top = `${clientY}px`;
+            burst.innerHTML = `
+                <svg viewBox="0 0 64 64" class="w-full h-full">
+                    <circle cx="32" cy="32" r="24" fill="none" stroke="#FF8C00" stroke-width="4" stroke-dasharray="10 6"/>
+                    <line x1="32" y1="2" x2="32" y2="16" stroke="#FDE047" stroke-width="4"/>
+                    <line x1="32" y1="48" x2="32" y2="62" stroke="#FDE047" stroke-width="4"/>
+                    <line x1="2" y1="32" x2="16" y2="32" stroke="#FDE047" stroke-width="4"/>
+                    <line x1="48" y1="32" x2="62" y2="32" stroke="#FDE047" stroke-width="4"/>
+                </svg>
+            `;
+            document.body.appendChild(burst);
+            setTimeout(() => burst.remove(), 360);
+
+            // 점수 팝업
+            const popup = document.createElement('div');
+            popup.className = `score-popup ${colorClass}`;
+            popup.style.left = `${clientX}px`;
+            popup.style.top = `${clientY - 10}px`;
+            popup.textContent = text;
+            document.body.appendChild(popup);
+            setTimeout(() => popup.remove(), 760);
+        }
+
+        // 6. 레일 위 과녁 생성 및 관리
+        function pickRandomTargetData(railIndex) {
+            const rand = Math.random();
+            // 상단 레일(0)일수록 고득점 황금 고등어 출현 확률 증가
+            if (railIndex === 0 && rand < 0.25) {
+                return TARGET_TYPES.find(t => t.id === 'mackerel');
+            }
+            if (rand < 0.18) {
+                // 방해 과녁 (갈매기 또는 고양이)
+                return Math.random() < 0.5
+                    ? TARGET_TYPES.find(t => t.id === 'seagull')
+                    : TARGET_TYPES.find(t => t.id === 'cat');
+            }
+            const foods = TARGET_TYPES.filter(t => t.type === 'food' || t.type === 'golden');
+            return foods[Math.floor(Math.random() * foods.length)];
+        }
+
+        function createTargetElement(railIndex, initialX) {
+            const data = pickRandomTargetData(railIndex);
+            const wrapper = document.createElement('div');
+            wrapper.className = 'target-wrapper';
+            wrapper.style.left = `${initialX}px`;
+
+            let cardClass = 'target-card';
+            let badgeColor = 'bg-amber-500 text-slate-950';
+            if (data.type === 'penalty') {
+                cardClass += ' penalty';
+                badgeColor = 'bg-rose-600 text-white';
+            } else if (data.type === 'golden') {
+                cardClass += ' golden';
+                badgeColor = 'bg-slate-900 text-amber-300';
+            }
+
+            wrapper.innerHTML = `
+                <div class="${cardClass}">
+                    <span class="text-[10px] font-black px-1.5 py-0.2 rounded-full ${badgeColor} mb-0.5">
+                        ${data.points > 0 ? '+' + data.points : data.points}
+                    </span>
+                    <span class="text-3xl sm:text-4xl leading-none my-0.5">${data.emoji}</span>
+                    <span class="text-[11px] font-extrabold tracking-tight text-slate-900">${data.name}</span>
+                </div>
+            `;
+
+            const targetObj = {
+                el: wrapper,
+                railIndex,
+                x: initialX,
+                data,
+                knocked: false
+            };
+
+            // 과녁 터치/클릭 이벤트 (이벤트 버블링으로 총알 차감 및 명중 처리)
+            wrapper.addEventListener('pointerdown', (e) => {
+                if (!state.isPlaying || targetObj.knocked || state.ammo <= 0) return;
+                e.stopPropagation();
+                handleFire(e.clientX, e.clientY, targetObj);
+            });
+
+            els.rails[railIndex].appendChild(wrapper);
+            state.targets.push(targetObj);
+        }
+
+        function initRailsTargets() {
+            // 기존 과녁 초기화
+            els.rails.forEach(rail => (rail.innerHTML = ''));
+            state.targets = [];
+
+            const areaWidth = els.shootingArea.clientWidth || 360;
+            // 각 레일마다 3개의 과녁을 일정 간격으로 배치
+            els.rails.forEach((rail, railIdx) => {
+                const spacing = Math.max(135, areaWidth / 2.6);
+                for (let i = 0; i < 3; i++) {
+                    createTargetElement(railIdx, i * spacing + 10);
+                }
+            });
+        }
+
+        // 7. 사격 처리 로직 (과녁 명중 + 빗나감 통합)
+        function handleFire(clientX, clientY, hitTarget = null) {
+            if (!state.isPlaying || state.ammo <= 0) return;
+
+            state.ammo--;
+            state.shotsFired++;
+            renderAmmoRack();
+            sound.playShoot();
+
+            // 화면 흔들림 효과
+            els.shootingArea.classList.remove('shake');
+            void els.shootingArea.offsetWidth;
+            els.shootingArea.classList.add('shake');
+
+            if (hitTarget) {
+                hitTarget.knocked = true;
+                hitTarget.el.classList.add('target-knocked');
+                const d = hitTarget.data;
+
+                // 전광판 배너 실시간 업데이트
+                els.bannerEmoji.textContent = d.emoji;
+                els.bannerTitle.textContent = `[${d.name}] ${d.market}`;
+                els.bannerDesc.textContent = d.desc;
+
+                if (d.type === 'penalty') {
+                    // 방해 과녁(갈매기/고양이) 명중 시 감점 및 콤보 초기화
+                    state.combo = 0;
+                    state.score = Math.max(0, state.score + d.points);
+                    sound.playPenalty();
+                    spawnHitEffects(clientX, clientY, `${d.points}점!`, 'text-rose-400');
+                } else {
+                    // 먹거리 과녁 명중!
+                    state.hitsCount++;
+                    state.combo++;
+                    if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+                    // 연속 콤보 보너스 (2콤보부터 +20점씩 추가)
+                    const comboBonus = state.combo >= 2 ? (state.combo - 1) * 20 : 0;
+                    const gained = d.points + comboBonus;
+                    state.score += gained;
+
+                    // 도감 기록
+                    const key = `${d.emoji} ${d.name}`;
+                    state.collectedFoods[key] = (state.collectedFoods[key] || 0) + 1;
+
+                    sound.playHit(d.type === 'golden');
+                    const popupLabel = comboBonus > 0 ? `+${gained} (${state.combo}콤보!)` : `+${gained}`;
+                    spawnHitEffects(clientX, clientY, popupLabel, d.type === 'golden' ? 'text-yellow-300' : 'text-amber-300');
+                }
+
+                // 쓰러진 과녁을 잠시 후 새 과녁으로 교체
+                setTimeout(() => {
+                    if (!state.isPlaying) return;
+                    const newData = pickRandomTargetData(hitTarget.railIndex);
+                    hitTarget.data = newData;
+                    hitTarget.knocked = false;
+                    hitTarget.el.classList.remove('target-knocked');
+
+                    let cardClass = 'target-card';
+                    let badgeColor = 'bg-amber-500 text-slate-950';
+                    if (newData.type === 'penalty') {
+                        cardClass += ' penalty';
+                        badgeColor = 'bg-rose-600 text-white';
+                    } else if (newData.type === 'golden') {
+                        cardClass += ' golden';
+                        badgeColor = 'bg-slate-900 text-amber-300';
+                    }
+
+                    hitTarget.el.innerHTML = `
+                        <div class="${cardClass}">
+                            <span class="text-[10px] font-black px-1.5 py-0.2 rounded-full ${badgeColor} mb-0.5">
+                                ${newData.points > 0 ? '+' + newData.points : newData.points}
+                            </span>
+                            <span class="text-3xl sm:text-4xl leading-none my-0.5">${newData.emoji}</span>
+                            <span class="text-[11px] font-extrabold tracking-tight text-slate-900">${newData.name}</span>
+                        </div>
+                    `;
+                }, 950);
+            } else {
+                // 허공 빗나감
+                state.combo = 0;
+                spawnHitEffects(clientX, clientY, 'MISS!', 'text-slate-400');
+            }
+
+            updateHUD();
+
+            // 총알 15발 모두 소진 시 즉시 종료
+            if (state.ammo <= 0) {
+                setTimeout(endGame, 450);
+            }
+        }
+
+        // 8. HUD 점수/콤보/시간 업데이트
+        function updateHUD() {
+            els.score.textContent = state.score.toLocaleString();
+            els.combo.textContent = `${state.combo} COMBO`;
+            els.time.textContent = `${state.timeLeft}초`;
+        }
+
+        // 9. 게임 애니메이션 루프 (레일 이동)
+        function gameLoop() {
+            if (!state.isPlaying) return;
+
+            const areaWidth = els.shootingArea.clientWidth || 360;
+            const targetWidth = 86;
+
+            state.targets.forEach(t => {
+                const baseSpeed = parseFloat(els.rails[t.railIndex].dataset.speed);
+                t.x += baseSpeed;
+
+                // 레일 좌우 순환
+                if (baseSpeed > 0 && t.x > areaWidth + 10) {
+                    t.x = -targetWidth;
+                } else if (baseSpeed < 0 && t.x < -targetWidth - 10) {
+                    t.x = areaWidth + 10;
+                }
+
+                t.el.style.left = `${t.x}px`;
+            });
+
+            state.animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // 10. 게임 시작 및 종료 제어
+        function startGame() {
+            sound.init();
+            clearInterval(state.timerInterval);
+            cancelAnimationFrame(state.animFrameId);
+
+            state = {
+                isPlaying: true,
+                score: 0,
+                ammo: MAX_AMMO,
+                timeLeft: GAME_DURATION,
+                combo: 0,
+                maxCombo: 0,
+                shotsFired: 0,
+                hitsCount: 0,
+                collectedFoods: {},
+                targets: [],
+                timerInterval: null,
+                animFrameId: null
+            };
+
+            els.startOverlay.classList.add('hidden');
+            els.resultOverlay.classList.add('hidden');
+            els.bannerEmoji.textContent = '🔫';
+            els.bannerTitle.textContent = '사격 개시! 부산 명물 과녁을 노리세요!';
+            els.bannerDesc.textContent = '연속으로 명중하면 콤보 보너스 점수가 쏟아집니다!';
+
+            renderAmmoRack();
+            updateHUD();
+            initRailsTargets();
+
+            // 1초 카운트다운 타이머
+            state.timerInterval = setInterval(() => {
+                if (!state.isPlaying) return;
+                state.timeLeft--;
+                updateHUD();
+                if (state.timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            state.animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            if (!state.isPlaying) return;
+            state.isPlaying = false;
+            clearInterval(state.timerInterval);
+            cancelAnimationFrame(state.animFrameId);
+
+            // 결과 계산
+            const accuracy = state.shotsFired > 0
+                ? Math.round((state.hitsCount / state.shotsFired) * 100)
+                : 0;
+
+            els.finalScore.textContent = `${state.score.toLocaleString()}점`;
+            els.finalAccuracy.textContent = `${accuracy}%`;
+            els.finalCombo.textContent = `${state.maxCombo}콤보`;
+
+            // 먹거리 도감 출력
+            els.foodCollection.innerHTML = '';
+            const entries = Object.entries(state.collectedFoods);
+            if (entries.length === 0) {
+                els.foodCollection.innerHTML = '<span class="text-slate-400">아직 명중시킨 먹거리가 없습니다. 다시 도전해보세요!</span>';
+            } else {
+                entries.forEach(([foodName, count]) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'bg-slate-800 border border-amber-500/40 text-amber-200 px-2.5 py-1 rounded-lg font-bold';
+                    badge.textContent = `${foodName} x${count}`;
+                    els.foodCollection.appendChild(badge);
+                });
+            }
+
+            // 1,200점 이상 달성 시 스탬프 인증서 발급
+            if (state.score >= STAMP_THRESHOLD) {
+                els.stampCard.classList.remove('hidden');
+                els.retryEncourage.classList.add('hidden');
+                sound.playFanfare();
+            } else {
+                els.stampCard.classList.add('hidden');
+                els.retryEncourage.classList.remove('hidden');
+            }
+
+            els.resultOverlay.classList.remove('hidden');
+        }
+
+        // 11. 이벤트 바인딩
+        // 배경(빈 공간) 터치 시 허공 사격 처리
+        els.shootingArea.addEventListener('pointerdown', (e) => {
+            if (!state.isPlaying) return;
+            handleFire(e.clientX, e.clientY, null);
+        });
+
+        els.startBtn.addEventListener('click', startGame);
+        els.restartBtn.addEventListener('click', startGame);
+        els.quickResetBtn.addEventListener('click', startGame);
+
+        els.soundToggle.addEventListener('click', () => {
+            const isMuted = sound.toggleMute();
+            els.soundIcon.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        els.marketTipBtn.addEventListener('click', () => {
+            els.tipModal.classList.remove('hidden');
+        });
+
+        els.closeTipBtn.addEventListener('click', () => {
+            els.tipModal.classList.add('hidden');
+        });
+
+        // 초기 탄창 표시
+        renderAmmoRack();
+    </script>
+</body>
+</html>
